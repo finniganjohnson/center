@@ -2,6 +2,11 @@
   "name": "agent-call-light",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs", "test": "node --test" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "desktop:install": "node scripts/build-desktop.mjs --install"
+  },
   "engines": { "node": ">=20" }
 }

@@ -79,12 +79,16 @@ events.onerror = () => render({ ...(lastState || { threads: [], totalUpdates: 0 
   threads: (lastState?.threads || []).map(t => ({ ...t, status: 'unknown' })),
 });
 document.querySelector('#fullscreen').addEventListener('click', async () => {
+  if (window.webkit?.messageHandlers?.callLight) {
+    window.webkit.messageHandlers.callLight.postMessage({ action: 'fullscreen' });
+    return;
+  }
   try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
   catch {
     try {
       const result = await fetch('/api/browser', { method: 'POST' });
       if (!result.ok) throw new Error();
       notice.textContent = 'Opened in your browser. Use its full screen command if needed.';
-    } catch { notice.textContent = 'Open http://127.0.0.1:4317 in your browser for the big-screen view.'; }
+    } catch { notice.textContent = `Open ${window.location.origin} in your browser for the big-screen view.`; }
   }
 });

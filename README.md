@@ -1,15 +1,34 @@
 # Call Light — local proof of concept
 
-A large screen of lights for Codex and Claude Code sessions. Click a desktop session's light to open that exact chat in its desktop app. Active sessions are shown first; use Include idle to reveal all live sessions. Big screen requests fullscreen, or opens your normal browser if the embedded browser refuses.
+A large screen of lights for Codex and Claude Code sessions, available as a macOS app or a local browser dashboard. Click a desktop session's light to open that exact chat in its desktop app. Active sessions are shown first; use Include idle to reveal all live sessions.
 
 The project lives at `/Users/finn/projects/agent-call-light`.
+
+## Desktop app
+
+Open **Call Light** from Spotlight or `/Users/finn/Applications/Call Light.app`. It has its own window, Dock icon, and native full screen. No terminal or browser is needed. Opening the app starts its local backend; quitting or closing the window stops it. It does not start at login.
+
+The installed app bundles the dashboard and Node. Codex monitoring needs the running Codex/ChatGPT desktop app; Claude monitoring needs the installed Claude CLI at `~/.local/bin/claude`.
+
+To rebuild and install source changes, quit Call Light first, then run:
+
+```sh
+cd /Users/finn/projects/agent-call-light
+npm run desktop:install
+```
+
+`npm run desktop:build` creates `build/Call Light.app` without installing it. Building requires macOS, the Xcode Swift tools, and Node 20.11+ with its distribution's `LICENSE` next to the `bin` directory (as provided by nvm). For another Node installation layout, set `NODE_LICENSE` to that license file. Builds target the current Mac's architecture. The app is signed locally for this Mac; public distribution and notarization are not configured.
+
+Source edits are not live in the installed app: rebuild and reopen it. See [desktop architecture](docs/desktop.md) for the process lifecycle and native bridge.
+
+## Browser development
 
 ```sh
 cd /Users/finn/projects/agent-call-light
 npm start
 ```
 
-Then open http://127.0.0.1:4317. Requires macOS and Node 20+. Codex monitoring needs the running Codex/ChatGPT desktop app. Claude monitoring needs the installed Claude CLI (`~/.local/bin/claude`, override with `CLAUDE_BIN`). No npm dependencies, API key, hooks, or cloud deployment. Stop with Control-C. `npm test` runs the metadata transition and link mapping checks.
+Then open http://127.0.0.1:4317. Requires macOS and Node 20.11+. Claude CLI location can be overridden with `CLAUDE_BIN`. No npm dependencies, API key, hooks, or cloud deployment. Stop with Control-C. The desktop app uses its own free local port and can run alongside the browser server. In a browser, Big screen requests fullscreen or opens your normal browser if the embedded browser refuses. `npm test` runs the state, route, and desktop lifecycle checks.
 
 Blue means working. Amber means the runtime is waiting for approval or user input. Green means an observed active turn ended; it is not a guarantee the task succeeded. Clicking clears that green light. Red means a runtime error. Gray means idle or unavailable, distinguished by the text label.
 
@@ -35,10 +54,15 @@ Connection loss and missing stream revisions display unavailable state and trigg
 - `state.mjs`: metadata projection, ordered patches, and light states.
 - `claude.mjs`: Claude live-session polling and desktop route mapping.
 - `public/`: browser UI, with local Font Awesome icons.
-- `*.test.mjs`: transition, revision-gap, metadata filtering, and Claude route checks.
+- `desktop/CallLight.swift`: macOS window, native full screen, and backend ownership.
+- `desktop/BuildIcon.swift`: renders the local Font Awesome bell into the app icon.
+- `scripts/build-desktop.mjs`: bundles, signs, and optionally installs the app.
+- `*.test.mjs`: transition, revision-gap, metadata filtering, Claude route, and desktop lifecycle checks.
 
 ## Verification
 
 Observed on November 16, 2026: 1 Codex chat and 15 Claude sessions were detected. A Claude session changed from idle to working and then Ready while the board was open. Clicking Points refactor implementation opened that exact Claude desktop chat; its native window title and route matched. The Codex click handler launched the correct registered URL, but the computer-use tool cannot inspect the Codex app itself, so the native navigation result needs your visual check. Synthetic checks cover approval/input states and revision gaps; five tests pass. The CLI reported one existing background session blocked; the board reflects that source state and does not independently adjudicate why it is blocked.
 
-The next useful step is to observe several real chats and input/approval pauses, then decide whether to package this as a small native window. An official shared-server or event API would be preferable if the desktop exposes one in a future version.
+Observed on November 17, 2026: the installed macOS app displayed both providers (2 Codex chats and 21 Claude sessions during the check), entered and exited native full screen, and opened the exact Claude chat selected from its dashboard. Quitting removed its owned Node process and listener while the independent browser server remained running. The sixth automated test exercises real dynamic-port startup, same-origin protection, and parent-pipe shutdown with a live update stream open. Relaunch reconnects to live state; acknowledgments and observed Ready transitions reset because state is in memory.
+
+The next useful step is to observe several real chats and input/approval pauses. An official shared-server or event API would be preferable if the desktop exposes one in a future version.

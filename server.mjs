@@ -10,7 +10,7 @@ import { classify, updateRecord } from './state.mjs';
 import { ClaudeMonitor } from './claude.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const port = Number(process.env.PORT || 4317);
+let port = Number(process.env.PORT || 4317);
 const socketPath = process.env.CODEX_IPC_SOCKET || path.join(os.homedir(), '.codex/ipc/ipc.sock');
 const records = new Map();
 const subscriptions = new Map();
@@ -197,10 +197,25 @@ const server = http.createServer(async (request, response) => {
   catch { response.writeHead(500).end('Could not load app'); }
 });
 const heartbeat = setInterval(() => { for (const response of browsers) response.write(': heartbeat\n\n'); }, 15000);
-server.listen(port, '127.0.0.1', () => { console.log(`Call Light: http://127.0.0.1:${port}`); connect(); claude.start(); });
+server.listen(port, '127.0.0.1', () => {
+  port = server.address().port;
+  const url = `http://127.0.0.1:${port}`;
+  console.log(process.env.CALL_LIGHT_DESKTOP === '1'
+    ? `CALL_LIGHT_READY ${JSON.stringify({ url })}` : `Call Light: ${url}`);
+  connect(); claude.start();
+});
 server.on('error', error => { console.error(error.message); process.exit(1); });
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
+function shutdown() {
+  if (stopping) return;
   stopping = true; claude.stop(); clearInterval(heartbeat); clearTimeout(pendingPublish); socket?.destroy();
   for (const response of browsers) response.end();
   server.close(() => process.exit(0));
-});
+  setTimeout(() => process.exit(0), 1500).unref();
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutdown);
+if (process.env.CALL_LIGHT_DESKTOP === '1') {
+  // Parent death closes its end of this pipe, so even a crashed app leaves no daemon.
+  process.stdin.resume();
+  process.stdin.on('end', shutdown);
+  process.stdin.on('error', shutdown);
+}

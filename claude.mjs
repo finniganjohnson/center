@@ -27,15 +27,16 @@ export function claudeTarget(session, metadata) {
 
 export class ClaudeMonitor {
   records = new Map(); connected = false; updates = 0; stopped = false;
+  abort = new AbortController();
   message = 'Connecting to Claude Code…';
   constructor(onChange) { this.onChange = onChange; }
   start() { this.poll(); }
-  stop() { this.stopped = true; clearTimeout(this.timer); }
+  stop() { this.stopped = true; clearTimeout(this.timer); this.abort.abort(); }
   acknowledge(key) { const record = this.records.get(key); if (record) record.ready = false; this.onChange(); }
   getTarget(key) { return this.records.get(key)?.target; }
   async poll() {
     try {
-      const { stdout } = await exec(process.env.CLAUDE_BIN || path.join(os.homedir(), '.local/bin/claude'), ['agents', '--json'], { timeout: 5000, maxBuffer: 2 * 1024 * 1024 });
+      const { stdout } = await exec(process.env.CLAUDE_BIN || path.join(os.homedir(), '.local/bin/claude'), ['agents', '--json'], { timeout: 5000, maxBuffer: 2 * 1024 * 1024, signal: this.abort.signal });
       const sessions = JSON.parse(stdout);
       if (!Array.isArray(sessions)) throw new Error('Unexpected Claude response');
       const next = new Map();
