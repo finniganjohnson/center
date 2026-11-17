@@ -30,7 +30,11 @@ test('desktop server chooses a free port and exits when its owning app disconnec
   assert.ok(Number(url.port) > 0, 'the reported port must be the actual allocated port');
   const page = await fetch(url);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Call Light/);
+  assert.match(await page.text(), /<title>Center/);
+  const brand = await fetch(new URL('/brand/center-mark.png', url));
+  assert.equal(brand.status, 200);
+  assert.equal(brand.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await brand.arrayBuffer()).subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   const state = await fetch(new URL('/api/state', url));
   assert.equal(state.status, 200);
   assert.ok(Array.isArray((await state.json()).threads));

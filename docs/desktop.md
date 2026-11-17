@@ -1,5 +1,7 @@
 # macOS desktop version
 
+The app is named Center and installs as `Center.app`. Its bundle identifier, native bridge name, executable name, and saved window key retain their original internal names for compatibility. The custom dithered mark is rendered at each icon size, with fewer and larger points at small sizes. The previous Call Light bundle is archived to `build/previous/` during the first install under the new name.
+
 The existing local dashboard runs inside a Swift AppKit window using the system WKWebView. The app bundles the JavaScript backend, static assets, and the existing Node runtime. Claude Code still needs to be installed for its sessions to be available.
 
 This is the smallest native shell for the user's Mac. A full Electron package would also reuse the web UI but add a separate browser runtime. Rewriting the dashboard in native controls would duplicate the existing UI work. A cross-platform requirement would justify revisiting the choice.

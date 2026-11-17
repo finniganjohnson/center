@@ -29,10 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "Call Light"
+        window.title = "Center"
         window.minSize = NSSize(width: 760, height: 620)
         window.collectionBehavior = [.fullScreenPrimary]
-        window.backgroundColor = NSColor(calibratedRed: 0.063, green: 0.075, blue: 0.067, alpha: 1)
+        window.backgroundColor = NSColor(calibratedRed: 0.125, green: 0.122, blue: 0.110, alpha: 1)
         window.contentView = webView
         window.isReleasedWhenClosed = false
         window.center()
@@ -40,8 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         webView.loadHTMLString("""
-            <!doctype html><html><body style="background:#101311;color:#edf0e9;font:20px -apple-system;padding:64px">
-            <h1>Call Light</h1><p>Connecting to your agents…</p></body></html>
+            <!doctype html><html><body style="background:#201f1c;color:#efe9de;font:20px -apple-system;padding:64px">
+            <h1>Center</h1><p>Connecting to your agents…</p></body></html>
             """, baseURL: nil)
         startBackend()
     }
@@ -49,12 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func makeMenu() {
         let menu = NSMenu()
         let appItem = NSMenuItem()
-        let appMenu = NSMenu(title: "Call Light")
-        appMenu.addItem(withTitle: "About Call Light", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let appMenu = NSMenu(title: "Center")
+        appMenu.addItem(withTitle: "About Center", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Call Light", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide Center", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Call Light", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Center", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         menu.addItem(appItem)
 
@@ -91,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func startBackend() {
         guard let resources = Bundle.main.resourceURL, let executables = Bundle.main.executableURL?.deletingLastPathComponent() else {
-            fail("The app bundle is incomplete. Rebuild and reinstall Call Light.")
+            fail("The app bundle is incomplete. Rebuild and reinstall Center.")
             return
         }
         let process = Process()
@@ -125,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         process.terminationHandler = { [weak self] process in
             DispatchQueue.main.async {
                 guard let self = self, !self.quitting else { return }
-                self.fail("The local connection stopped (exit \(process.terminationStatus)). Reopen Call Light to reconnect.\n\n\(self.recentError)")
+                self.fail("The local connection stopped (exit \(process.terminationStatus)). Reopen Center to reconnect.\n\n\(self.recentError)")
             }
         }
         backend = process
@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             try process.run()
             startupTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in
                 guard let self = self, self.serverURL == nil else { return }
-                self.fail("The local connection took too long to start. Reopen Call Light to try again.")
+                self.fail("The local connection took too long to start. Reopen Center to try again.")
             }
         } catch {
             fail("Could not start the bundled runtime: \(error.localizedDescription)")
@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         showingError = true
         startupTimer?.invalidate()
         let alert = NSAlert()
-        alert.messageText = "Call Light couldn’t connect"
+        alert.messageText = "Center couldn’t connect"
         alert.informativeText = detail
         alert.addButton(withTitle: "Quit")
         alert.runModal()

@@ -37,7 +37,7 @@ function snapshot() {
       activeFlags: record.meta.threadRuntimeStatus?.activeFlags || [],
       url: `codex://threads/${record.meta.id}${record.hostId === 'local' ? '' : '?hostId=' + encodeURIComponent(record.hostId)}`,
     })), ...claude.threads()].sort((a, b) => {
-      const rank = { attention: 0, error: 1, ready: 2, working: 3, unknown: 4, idle: 5 };
+      const rank = { attention: 0, error: 1, ready: 2, working: 3, unknown: 4, paused: 5, idle: 6 };
       return rank[a.status] - rank[b.status] || a.provider.localeCompare(b.provider) || a.title.localeCompare(b.title);
     }),
   };
@@ -140,8 +140,8 @@ function connect() {
   });
 }
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
-const files = new Set(['index.html', 'app.js', 'style.css', 'icons/open.svg', 'icons/bell.svg', 'icons/expand.svg']);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const files = new Set(['index.html', 'app.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'brand/center-mark.png', 'brand/center-icon.png']);
 const server = http.createServer(async (request, response) => {
   // No LAN listener, CORS, arbitrary file serving, shell strings, or remote origins.
   if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host)) {
@@ -201,7 +201,7 @@ server.listen(port, '127.0.0.1', () => {
   port = server.address().port;
   const url = `http://127.0.0.1:${port}`;
   console.log(process.env.CALL_LIGHT_DESKTOP === '1'
-    ? `CALL_LIGHT_READY ${JSON.stringify({ url })}` : `Call Light: ${url}`);
+    ? `CALL_LIGHT_READY ${JSON.stringify({ url })}` : `Center: ${url}`);
   connect(); claude.start();
 });
 server.on('error', error => { console.error(error.message); process.exit(1); });

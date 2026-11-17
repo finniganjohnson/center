@@ -11,6 +11,9 @@ const desktopId = /^local_[A-Za-z0-9-]{1,64}$/;
 export function claudeStatus(session, ready = false) {
   const status = session.status || session.state;
   if (['busy', 'running'].includes(status)) return 'working';
+  // Background inventory includes persisted blocked jobs long after their last run.
+  // That state alone does not establish a current user-input request.
+  if (session.kind === 'background' && status === 'blocked') return 'paused';
   if (['waiting', 'blocked'].includes(status)) return 'attention';
   if (['failed', 'error'].includes(status)) return 'error';
   if (status === 'idle') return ready ? 'ready' : 'idle';
@@ -49,13 +52,13 @@ export class ClaudeMonitor {
         const previous = this.records.get(key);
         const rawStatus = session.status || session.state;
         const ready = rawStatus === 'idle' && (previous?.ready || ['busy', 'running', 'waiting', 'blocked'].includes(previous?.rawStatus));
-        next.set(key, { key, id: session.sessionId, provider: 'claude', title: session.name || 'Claude session',
+        next.set(key, { key, id: session.sessionId, provider: 'claude', kind: session.kind, title: session.name || 'Claude session',
           project: path.basename(session.cwd || 'Claude'), rawStatus, ready: Boolean(ready),
           receivedAt: Date.now(), target: claudeTarget(session, metadata),
         });
       }));
       this.records = next; this.connected = true; this.updates++;
-      this.message = `Claude connected · ${next.size} live sessions`;
+      this.message = `Claude connected · ${next.size} available sessions`;
     } catch {
       this.connected = false; this.message = 'Claude unavailable · retrying';
     }
@@ -65,7 +68,7 @@ export class ClaudeMonitor {
   threads() {
     return [...this.records.values()].map(record => ({
       key: record.key, id: record.id, provider: 'claude', title: record.title, project: record.project,
-      status: this.connected ? claudeStatus({ status: record.rawStatus }, record.ready) : 'unknown',
+      status: this.connected ? claudeStatus({ status: record.rawStatus, kind: record.kind }, record.ready) : 'unknown',
       receivedAt: record.receivedAt, targetKind: record.target.kind, actionLabel: record.target.label,
     }));
   }
