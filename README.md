@@ -2,7 +2,7 @@
 
 A large screen of lights for Codex and Claude Code sessions, available as a macOS app or a local browser dashboard. Click a desktop session's light to open that exact chat in its desktop app. Active sessions are shown first; use Include inactive to reveal idle sessions and paused background jobs.
 
-The project lives at `/Users/finn/projects/agent-call-light`. Center is the new name for the original Call Light prototype; the project path and internal app identity remain stable.
+The project lives at `/Users/finn/projects/center`. Center is the new name for the original Call Light prototype; the internal app identity remains stable.
 
 The [Center theme brief](docs/center-theme-brief.md) defines the visual direction: warm charcoal and ivory, muted sage, clear status colors, quiet motion, and a dithered mark around a central dot. Session titles lead the screen. The proposed persistent return point is a future feature.
 
@@ -17,7 +17,7 @@ The installed app bundles the dashboard and Node. Codex monitoring needs the run
 To rebuild and install source changes, quit Center first, then run:
 
 ```sh
-cd /Users/finn/projects/agent-call-light
+cd /Users/finn/projects/center
 npm run desktop:install
 ```
 
@@ -30,7 +30,7 @@ On the first Center install, quit the old Call Light app. The installer moves th
 ## Browser development
 
 ```sh
-cd /Users/finn/projects/agent-call-light
+cd /Users/finn/projects/center
 npm start
 ```
 
