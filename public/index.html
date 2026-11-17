@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Call Light · Your agents, at a glance</title>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="brand"><img src="/icons/bell.svg" alt=""><span>CALL LIGHT</span><span class="edition">PROTOTYPE 01</span></div><button id="fullscreen" class="quiet"><img src="/icons/expand.svg" alt=""> Big screen</button></header>
+  <main>
+    <section class="intro"><div><p class="eyebrow">YOUR AGENTS, AT A GLANCE</p><h1>A little light.<br>A clear next move.</h1><p class="subtitle">When an agent needs you, you’ll see it.<br>Click its light to jump into the conversation.</p></div><div class="overview"><span id="attentionCount">—</span><p id="attentionLabel">connecting to your agents</p><div id="connection" class="connection">Connecting…</div></div></section>
+    <section class="board-heading"><h2>On your desk <span id="threadCount">0</span></h2><label class="idle-toggle"><input id="includeIdle" type="checkbox"> <span id="idleLabel">Include idle</span></label><div class="legend"><span><i class="dot working"></i>Working</span><span><i class="dot attention"></i>Needs you</span><span><i class="dot ready"></i>Ready</span></div></section>
+    <section id="board" class="board" aria-label="Agent call lights"><div class="empty">Connecting to the desktop app…</div></section>
+    <p id="notice" role="status" class="notice"></p>
+  </main>
+  <footer><span><i class="dot" id="liveDot"></i> <span id="feed">Waiting for the live feed</span></span><span>LOCAL TO THIS MAC <span class="separator">/</span> CODEX + CLAUDE</span></footer>
+</body>
+</html>
