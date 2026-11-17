@@ -4,10 +4,11 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Center · On your desk</title>
   <link rel="icon" type="image/png" href="/brand/center-icon.png">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
 </head>
 <body>
-  <header><div class="brand"><img src="/brand/center-mark.png" alt=""><span>Center</span><span class="tagline">A place to come back to.</span></div><button id="fullscreen" class="quiet"><img src="/icons/expand.svg" alt=""> Big screen</button></header>
+  <div class="browser-tools" role="toolbar" aria-label="Window tools"><button id="fullscreen" class="quiet"><img src="/icons/expand.svg" alt=""> Big screen</button><button id="appearance" class="quiet"><img src="/icons/appearance.svg" alt=""><span>Light mode</span></button></div>
   <main>
     <section class="intro"><div><h1>On your desk</h1><p class="subtitle">Pick up a conversation when you’re ready.</p></div><div class="overview"><span id="attentionCount">—</span><p id="attentionLabel">Connecting to your agents</p></div></section>
     <section class="board-heading"><h2>Sessions <span id="threadCount">0</span></h2><label class="idle-toggle"><input id="includeIdle" type="checkbox"> <span id="idleLabel">Include inactive</span></label><div class="legend"><span><i class="dot working"></i>Working</span><span><i class="dot attention"></i>Needs input</span><span><i class="dot ready"></i>Ready to review</span></div></section>

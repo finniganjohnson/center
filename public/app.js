@@ -94,3 +94,4 @@ document.querySelector('#fullscreen').addEventListener('click', async () => {
     } catch { notice.textContent = `Open ${window.location.origin} in your browser for the big-screen view.`; }
   }
 });
+document.querySelector('#appearance').addEventListener('click', () => window.centerToggleTheme());

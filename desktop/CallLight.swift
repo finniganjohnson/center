@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var backend: Process?
@@ -14,14 +14,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var startupTimer: Timer?
     private var quitting = false
     private var showingError = false
+    private var theme = UserDefaults.standard.string(forKey: "CenterTheme") == "light" ? "light" : "dark"
+    private let bigScreenID = NSToolbarItem.Identifier("CenterBigScreen")
+    private let appearanceID = NSToolbarItem.Identifier("CenterAppearance")
+    private var appearanceItem: NSToolbarItem?
+    private var bigScreenItem: NSToolbarItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        NSApp.appearance = NSAppearance(named: theme == "light" ? .aqua : .darkAqua)
         makeMenu()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(self, name: "callLight")
+        configuration.userContentController.addUserScript(themeScript())
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = false
@@ -30,18 +36,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Center"
+        window.titleVisibility = .hidden
+        window.delegate = self
+        window.toolbarStyle = .unifiedCompact
+        let toolbar = NSToolbar(identifier: "CenterUtilityToolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        window.toolbar = toolbar
         window.minSize = NSSize(width: 760, height: 620)
         window.collectionBehavior = [.fullScreenPrimary]
-        window.backgroundColor = NSColor(calibratedRed: 0.125, green: 0.122, blue: 0.110, alpha: 1)
+        updateAppearance()
         window.contentView = webView
         window.isReleasedWhenClosed = false
         window.center()
         window.setFrameAutosaveName("CallLightMainWindow")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        let background = theme == "light" ? "#f3f0e9" : "#201f1c"
+        let foreground = theme == "light" ? "#2b2b25" : "#efe9de"
         webView.loadHTMLString("""
-            <!doctype html><html><body style="background:#201f1c;color:#efe9de;font:20px -apple-system;padding:64px">
-            <h1>Center</h1><p>Connecting to your agents…</p></body></html>
+            <!doctype html><html><body style="background:\(background);color:\(foreground);font:15px -apple-system;padding:40px">
+            <p>Connecting to your agents…</p></body></html>
             """, baseURL: nil)
         startBackend()
     }
@@ -88,6 +104,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     @objc private func reloadDashboard() { if serverURL != nil { webView.reload() } }
     @objc private func toggleFullScreen() { window.toggleFullScreen(nil) }
+
+    private func themeScript() -> WKUserScript {
+        // Only a closed set of locally stored values is interpolated into this script.
+        WKUserScript(source: "window.centerInitialTheme = '\(theme)';", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+
+    private func updateAppearance() {
+        NSApp.appearance = NSAppearance(named: theme == "light" ? .aqua : .darkAqua)
+        window.backgroundColor = theme == "light"
+            ? NSColor(calibratedRed: 0.953, green: 0.941, blue: 0.914, alpha: 1)
+            : NSColor(calibratedRed: 0.125, green: 0.122, blue: 0.110, alpha: 1)
+        appearanceItem?.label = theme == "light" ? "Dark mode" : "Light mode"
+        appearanceItem?.toolTip = theme == "light" ? "Switch to dark mode" : "Switch to light mode"
+    }
+
+    @objc private func toggleAppearance() {
+        theme = theme == "light" ? "dark" : "light"
+        UserDefaults.standard.set(theme, forKey: "CenterTheme")
+        updateAppearance()
+        // Rebuild the startup script too, so reloads use the latest choice.
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
+        controller.addUserScript(themeScript())
+        webView.evaluateJavaScript("window.centerSetTheme?.('\(theme)')", completionHandler: nil)
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [bigScreenID, appearanceID, .flexibleSpace]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard identifier == bigScreenID || identifier == appearanceID else { return nil }
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        let isAppearance = identifier == appearanceID
+        let file = isAppearance ? "appearance.svg" : "expand.svg"
+        if let url = Bundle.main.resourceURL?.appendingPathComponent("app/public/icons/\(file)"),
+           let image = NSImage(contentsOf: url) {
+            image.size = NSSize(width: 16, height: 16)
+            image.isTemplate = true
+            item.image = image
+        }
+        item.label = isAppearance ? (theme == "light" ? "Dark mode" : "Light mode") : "Big screen"
+        item.toolTip = isAppearance ? "Switch to \(theme == "light" ? "dark" : "light") mode" : "Enter full screen (⌃⌘F)"
+        item.target = self
+        item.action = isAppearance ? #selector(toggleAppearance) : #selector(toggleFullScreen)
+        if isAppearance { appearanceItem = item } else { bigScreenItem = item }
+        return item
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        bigScreenItem?.label = "Exit full screen"
+        bigScreenItem?.toolTip = "Exit full screen (⌃⌘F)"
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        bigScreenItem?.label = "Big screen"
+        bigScreenItem?.toolTip = "Enter full screen (⌃⌘F)"
+    }
 
     private func startBackend() {
         guard let resources = Bundle.main.resourceURL, let executables = Bundle.main.executableURL?.deletingLastPathComponent() else {

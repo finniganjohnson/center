@@ -141,7 +141,7 @@ function connect() {
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const files = new Set(['index.html', 'app.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'brand/center-mark.png', 'brand/center-icon.png']);
+const files = new Set(['index.html', 'app.js', 'theme.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'icons/appearance.svg', 'brand/center-mark.png', 'brand/center-icon.png']);
 const server = http.createServer(async (request, response) => {
   // No LAN listener, CORS, arbitrary file serving, shell strings, or remote origins.
   if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host)) {

@@ -10,6 +10,8 @@ The [Center theme brief](docs/center-theme-brief.md) defines the visual directio
 
 Open **Center** from Spotlight or `/Users/finn/Applications/Center.app`. It has its own window, Dock icon, and native full screen. No terminal or browser is needed. Opening the app starts its local backend; quitting or closing the window stops it. It does not start at login.
 
+The compact toolbar beside the window controls contains Big screen and a light/dark toggle. Appearance changes apply to both the dashboard and native chrome and survive reloads and restarts. The dashboard starts directly with your sessions, with no branding header.
+
 The installed app bundles the dashboard and Node. Codex monitoring needs the running Codex/ChatGPT desktop app; Claude monitoring needs the installed Claude CLI at `~/.local/bin/claude`.
 
 To rebuild and install source changes, quit Center first, then run:
