@@ -2,19 +2,209 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Center · On your desk</title>
+  <title>Center</title>
   <link rel="icon" type="image/png" href="/brand/center-icon.png">
   <script src="/theme.js"></script>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+  <script type="module" src="/notes.js"></script>
+  <link rel="stylesheet" href="/leads.css"><script src="/leads.js" defer></script>
+  <link rel="stylesheet" href="/style.css"><script src="/spotify.js" defer></script><script src="/app.js" defer></script>
 </head>
-<body>
-  <div class="browser-tools" role="toolbar" aria-label="Window tools"><button id="fullscreen" class="quiet"><img src="/icons/expand.svg" alt=""> Big screen</button><button id="appearance" class="quiet"><img src="/icons/appearance.svg" alt=""><span>Light mode</span></button></div>
-  <main>
+<body data-view="home">
+  <div class="browser-tools" role="toolbar" aria-label="Window tools"><button id="shortcuts" class="quiet" aria-haspopup="dialog" aria-controls="shortcutDialog" aria-keyshortcuts="Meta+/">Shortcuts</button><button id="fullscreen" class="quiet"><img src="/icons/expand.svg" alt=""> Big screen</button><button id="appearance" class="quiet"><img src="/icons/appearance.svg" alt=""><span>Light mode</span></button></div>
+  <main id="home" class="home-view" tabindex="-1" aria-label="Center home">
+    <div class="home-content">
+      <div class="home-symbol" data-page="blue">
+        <svg class="home-mark" data-selected="true" viewBox="0 0 1024 1024" aria-hidden="true">
+          <g class="home-ripple"><use class="home-ring home-ring-inner" href="/brand/center-mark.svg#Band-1"></use></g>
+          <g class="home-ripple home-ripple-outer"><use class="home-ring home-ring-outer" href="/brand/center-mark.svg#Band-2"></use></g>
+          <use class="home-center" href="/brand/center-mark.svg#Center-dot"></use>
+        </svg>
+        <a class="home-dot" href="#agents" aria-label="Open your agents" aria-keyshortcuts="Meta+1" aria-current="page"></a>
+      </div>
+    </div>
+    <div class="home-symbol corner-page" data-page="red">
+      <svg class="home-mark" data-selected="false" viewBox="0 0 1024 1024" aria-hidden="true">
+        <use class="home-ring home-ring-inner" href="/brand/center-mark.svg#Band-1"></use>
+        <use class="home-ring home-ring-outer" href="/brand/center-mark.svg#Band-2"></use>
+        <use class="home-center" href="/brand/center-mark.svg#Center-dot"></use>
+      </svg>
+      <a class="home-dot" href="#red" aria-label="Red page" aria-keyshortcuts="Meta+2"></a>
+    </div>
+    <div class="home-symbol corner-page" data-page="orange">
+      <svg class="home-mark" data-selected="false" viewBox="0 0 1024 1024" aria-hidden="true">
+        <use class="home-ring home-ring-inner" href="/brand/center-mark.svg#Band-1"></use>
+        <use class="home-ring home-ring-outer" href="/brand/center-mark.svg#Band-2"></use>
+        <use class="home-center" href="/brand/center-mark.svg#Center-dot"></use>
+      </svg>
+      <a class="home-dot" href="#orange" aria-label="Job search, orange page" title="Job search" aria-keyshortcuts="Meta+3"></a>
+    </div>
+    <div class="home-symbol corner-page" data-page="yellow">
+      <svg class="home-mark" data-selected="false" viewBox="0 0 1024 1024" aria-hidden="true">
+        <use class="home-ring home-ring-inner" href="/brand/center-mark.svg#Band-1"></use>
+        <use class="home-ring home-ring-outer" href="/brand/center-mark.svg#Band-2"></use>
+        <use class="home-center" href="/brand/center-mark.svg#Center-dot"></use>
+      </svg>
+      <a class="home-dot" href="#yellow" aria-label="Yellow page" aria-keyshortcuts="Meta+4"></a>
+    </div>
+    <div class="home-symbol corner-page" data-page="green">
+      <svg class="home-mark" data-selected="false" viewBox="0 0 1024 1024" aria-hidden="true">
+        <use class="home-ring home-ring-inner" href="/brand/center-mark.svg#Band-1"></use>
+        <use class="home-ring home-ring-outer" href="/brand/center-mark.svg#Band-2"></use>
+        <use class="home-center" href="/brand/center-mark.svg#Center-dot"></use>
+      </svg>
+      <a class="home-dot" href="#green" aria-label="Green page" aria-keyshortcuts="Meta+5"></a>
+    </div>
+    <span id="pageStatus" class="sr-only" role="status" aria-live="polite"></span>
+  </main>
+  <main id="agents" tabindex="-1" aria-label="Your agents" hidden>
+    <a class="home-link" href="#home"><img src="/brand/center-mark.svg" alt="">Home</a>
     <section class="intro"><div><h1>On your desk</h1><p class="subtitle">Pick up a conversation when you’re ready.</p></div><div class="overview"><span id="attentionCount">—</span><p id="attentionLabel">Connecting to your agents</p></div></section>
     <section class="board-heading"><h2>Sessions <span id="threadCount">0</span></h2><label class="idle-toggle"><input id="includeIdle" type="checkbox"> <span id="idleLabel">Include inactive</span></label><div class="legend"><span><i class="dot working"></i>Working</span><span><i class="dot attention"></i>Needs input</span><span><i class="dot ready"></i>Ready to review</span></div></section>
     <section id="board" class="board" aria-label="Agent sessions"><div class="empty">Connecting to your agents…</div></section>
     <p id="notice" role="status" class="notice"></p>
   </main>
-  <footer><span><i class="dot" id="liveDot"></i><span id="connection" class="connection">Connecting…</span></span><span id="feed">Waiting for live updates</span><span class="local-note">On this Mac</span></footer>
+  <main id="colorPage" class="color-page" tabindex="-1" aria-labelledby="colorPageTitle" hidden>
+    <a class="home-link" href="#home"><img src="/brand/center-mark.svg" alt="">Home</a>
+    <div class="color-page-content"><span class="page-color-dot" aria-hidden="true"></span><h1 id="colorPageTitle"></h1></div>
+    <section id="notesPage" class="notes-page" aria-label="Notes" hidden>
+      <aside class="notes-sidebar" aria-label="Notes explorer">
+        <div class="notes-sidebar-heading">
+          <a class="notes-home" href="#red" aria-label="Home"><img src="/brand/center-mark.svg" alt=""><span>Notes</span></a>
+          <div class="notes-sidebar-actions">
+            <button id="notesNewFolder" class="notes-icon-button" aria-label="New folder" title="New folder" disabled><img src="/icons/folder-plus.svg" alt=""></button>
+            <button class="notes-icon-button" data-new-note="note" aria-label="New note" aria-keyshortcuts="Meta+N" title="New note (⌘N)" disabled><img src="/icons/plus.svg" alt=""></button>
+          </div>
+        </div>
+        <button id="notesFind" class="notes-find" aria-keyshortcuts="Meta+P" disabled><img src="/icons/magnifying-glass.svg" alt=""><span>Find a note…</span><kbd>⌘P</kbd></button>
+        <div class="notes-explorer-heading"><span id="notesExplorerLabel">EXPLORER</span><span id="notesSidebarCount">0 notes</span></div>
+        <nav id="notesTree" class="notes-tree" aria-label="Folders and notes"></nav>
+        <button id="notesArchive" class="notes-archive-toggle" aria-pressed="false" disabled><img src="/icons/box-archive.svg" alt=""><span>Archived</span><small>0</small></button>
+        <button id="notesTrash" class="notes-archive-toggle" aria-pressed="false" disabled><img src="/icons/trash.svg" alt=""><span>Trash</span><small>0</small></button>
+      </aside>
+      <div class="notes-main">
+        <header class="notes-editor-toolbar">
+          <div class="notes-breadcrumb"><img src="/icons/file-lines.svg" alt=""><span id="notesEditorTitle">Notes</span></div>
+          <div class="notes-editor-actions">
+            <select id="notesMoveFolder" aria-label="Note folder" title="Move note to folder" disabled><option value="">Unfiled</option></select>
+            <button id="notesChecklist" class="notes-tool" title="Add checklist item (⇧⌘L)" aria-keyshortcuts="Meta+Shift+L" disabled><img src="/icons/list-check.svg" alt=""><span>Checklist</span></button>
+            <button id="notesArchiveNote" class="notes-icon-button" aria-label="Archive note" title="Archive note" disabled><img src="/icons/box-archive.svg" alt=""></button>
+          </div>
+        </header>
+        <div id="notesEditorScroll" class="notes-editor-scroll"><div id="notesBoard" class="notes-board"></div></div>
+        <div class="notes-statusbar"><span id="notesSaveStatus" role="status">Opening your notes…</span><button id="notesRetry" class="note-inline" hidden>Try again</button><span class="notes-navigation-hint">⌃Tab to switch notes</span></div>
+      </div>
+      <dialog id="notesQuickOpen" class="notes-quick-open" aria-label="Quick Open">
+        <div class="notes-quick-input"><img src="/icons/magnifying-glass.svg" alt=""><input id="notesQuickQuery" type="text" role="combobox" aria-label="Find note by name" aria-controls="notesQuickResults" aria-expanded="true" aria-autocomplete="list" placeholder="Find a note by name…" autocomplete="off"><kbd>esc</kbd></div>
+        <div id="notesQuickResults" class="notes-quick-results" role="listbox" aria-label="Matching notes"></div>
+        <div class="notes-quick-help"><span>↑ ↓ to navigate</span><span>↵ to open</span></div>
+      </dialog>
+      <dialog id="notesFolderDialog" class="notes-folder-dialog" aria-labelledby="notesFolderDialogTitle">
+        <form id="notesFolderForm"><h2 id="notesFolderDialogTitle">New folder</h2><p id="notesFolderLocation"></p><label for="notesFolderName">Folder name</label><input id="notesFolderName" type="text" maxlength="120" required autocomplete="off"><p id="notesFolderError" role="alert"></p><div><button id="notesFolderCancel" type="button" class="quiet">Cancel</button><button id="notesFolderSubmit" type="submit" class="quiet">Create folder</button></div></form>
+      </dialog>
+      <dialog id="notesContextMenu" class="notes-context-menu" aria-label="Explorer actions"></dialog>
+    </section>
+    <section id="leadsPage" class="leads-page" aria-labelledby="leadsTitle" hidden>
+      <header class="leads-heading"><h1 id="leadsTitle">Job search</h1><button id="leadNew" class="lead-primary" type="button">Add lead</button></header>
+      <div class="lead-filters" role="group" aria-label="Show leads">
+        <button type="button" data-lead-view="open" aria-pressed="true">Open leads <span></span></button>
+        <button type="button" data-lead-view="called" aria-pressed="false">Companies called <span></span></button>
+        <button type="button" data-lead-view="closed" aria-pressed="false">Closed <span></span></button>
+      </div>
+      <p id="leadStatus" role="status">Loading leads…</p>
+      <div id="leadList"></div>
+      <details class="lead-api"><summary>Agent API</summary><p>Agents on this Mac can send JSON requests to this address while Center is running.</p><code id="leadEndpoint"></code><p>Use GET to list leads and POST to create one. Append a lead ID for GET, PATCH, or DELETE.</p></details>
+      <dialog id="leadDialog" class="lead-dialog" aria-labelledby="leadDialogTitle">
+        <form id="leadForm">
+          <h2 id="leadDialogTitle">Add lead</h2>
+          <div class="lead-fields">
+            <label>Company<input name="company" required maxlength="160" autofocus></label>
+            <label>Role<input name="role" maxlength="200"></label>
+            <label>Contact<input name="contact" maxlength="240"></label>
+            <label>Last call date<input name="lastCallDate" type="date"></label>
+            <label>Conversation<select name="replyStatus"><option value="unreplied">Haven’t replied</option><option value="inConversation">In conversation</option></select></label>
+            <label>Last message date<input name="lastMessageDate" type="date"></label>
+            <label>Message time (Pacific, optional)<input name="lastMessageTime" type="time"></label>
+            <label class="lead-wide">Next step<input name="nextStep" maxlength="500"></label>
+            <label class="lead-wide">Notes<textarea name="notes" maxlength="8000" rows="3"></textarea></label>
+            <label>Status<select name="status"><option value="open">Open</option><option value="closed">Closed</option></select></label>
+          </div>
+          <p id="leadFormError" role="alert"></p>
+          <div class="lead-actions"><button id="leadDelete" type="button" hidden>Delete lead</button><button id="leadCancel" type="button" class="quiet">Cancel</button><button id="leadSave" class="lead-primary" type="submit">Save lead</button></div>
+        </form>
+      </dialog>
+    </section>
+    <section id="spotifyPage" class="spotify-page" aria-label="Spotify" hidden>
+      <header class="spotify-heading"><h1><img src="/icons/spotify.svg" alt="">Spotify</h1><button id="spotifyOpen" class="quiet" hidden>Open Spotify <img src="/icons/open.svg" alt=""></button></header>
+      <div class="spotify-player">
+        <div class="spotify-artwork"><img id="spotifyArtwork" alt="Album artwork" hidden><img id="spotifyArtworkPlaceholder" src="/icons/spotify.svg" alt=""></div>
+        <div class="spotify-details">
+          <p id="spotifyStatus" class="spotify-status">Spotify</p>
+          <h2 id="spotifyTrack">Bring your music in.</h2>
+          <p id="spotifyArtist" class="spotify-artist"></p>
+          <p id="spotifyAlbum" class="spotify-album" hidden></p>
+          <div id="spotifyTimeline" class="spotify-timeline" hidden>
+            <progress id="spotifyProgress" max="1" value="0" aria-label="Song progress"></progress>
+            <div class="spotify-times"><span id="spotifyElapsed">0:00</span><span id="spotifyDuration">0:00</span></div>
+          </div>
+          <div id="spotifyControls" class="spotify-controls" role="group" aria-label="Playback controls" hidden>
+            <button id="spotifyPrevious" class="spotify-transport" aria-label="Previous track"><img src="/icons/backward-step.svg" alt=""></button>
+            <button id="spotifyPlay" class="spotify-transport spotify-play" aria-label="Play Spotify"><img src="/icons/play.svg" alt=""></button>
+            <button id="spotifyNext" class="spotify-transport" aria-label="Next track"><img src="/icons/forward-step.svg" alt=""></button>
+            <div id="spotifyVolumeControl" class="spotify-volume-control" role="group" aria-label="Spotify volume">
+              <button id="spotifyVolume" class="spotify-transport" aria-label="Mute Spotify"><img src="/icons/volume-high.svg" alt=""></button>
+              <input id="spotifyVolumeSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Spotify volume">
+              <span id="spotifyVolumeValue">0%</span>
+            </div>
+          </div>
+          <button id="spotifyConnect" class="spotify-connect" hidden>Connect Spotify</button>
+          <p id="spotifyMessage" class="spotify-message" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer hidden><span><i class="dot" id="liveDot"></i><span id="connection" class="connection">Connecting…</span></span><span id="feed">Waiting for live updates</span><span class="local-note">On this Mac</span></footer>
+  <aside id="spotifyMini" class="spotify-mini" aria-label="Spotify mini player">
+    <a class="spotify-mini-track" href="#page/green" title="Open Spotify player">
+      <span class="spotify-mini-artwork"><img id="spotifyMiniArtwork" alt="" hidden><img id="spotifyMiniArtworkPlaceholder" src="/icons/spotify.svg" alt=""></span>
+      <span class="spotify-mini-details"><span id="spotifyMiniTrack">Spotify</span><span id="spotifyMiniArtist">Open the player to connect</span></span>
+    </a>
+    <div class="spotify-mini-center">
+      <div class="spotify-mini-transport" role="group" aria-label="Playback controls">
+        <button id="spotifyMiniPrevious" class="spotify-transport" aria-label="Previous track" disabled><img src="/icons/backward-step.svg" alt=""></button>
+        <button id="spotifyMiniPlay" class="spotify-transport spotify-play" aria-label="Play Spotify" disabled><img src="/icons/play.svg" alt=""></button>
+        <button id="spotifyMiniNext" class="spotify-transport" aria-label="Next track" disabled><img src="/icons/forward-step.svg" alt=""></button>
+      </div>
+      <div id="spotifyMiniTimeline" class="spotify-mini-timeline" hidden><span id="spotifyMiniElapsed">0:00</span><progress id="spotifyMiniProgress" max="1" value="0" aria-label="Song progress"></progress><span id="spotifyMiniDuration">0:00</span></div>
+    </div>
+    <div class="spotify-mini-volume" role="group" aria-label="Spotify volume">
+      <button id="spotifyMiniVolume" class="spotify-transport" aria-label="Mute Spotify" disabled><img src="/icons/volume-high.svg" alt=""></button>
+      <input id="spotifyMiniVolumeSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Spotify volume" disabled>
+    </div>
+  </aside>
+  <dialog id="shortcutDialog" class="shortcut-dialog" aria-labelledby="shortcutTitle">
+    <div class="shortcut-heading"><h2 id="shortcutTitle">Keyboard shortcuts</h2><button id="closeShortcuts" class="quiet" autofocus>Close</button></div>
+    <dl class="shortcut-list">
+      <div><dt><kbd>⌘</kbd> <kbd>N</kbd></dt><dd>New note</dd></div>
+      <div><dt><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>L</kbd></dt><dd>Add a checklist item to the current note</dd></div>
+      <div class="home-shortcut"><dt><kbd>⌘</kbd> <kbd>1</kbd></dt><dd>Select blue · Agents</dd></div>
+      <div class="home-shortcut"><dt><kbd>⌘</kbd> <kbd>2</kbd></dt><dd>Select red · Top left</dd></div>
+      <div class="home-shortcut"><dt><kbd>⌘</kbd> <kbd>3</kbd></dt><dd>Select orange · Job search</dd></div>
+      <div class="home-shortcut"><dt><kbd>⌘</kbd> <kbd>4</kbd></dt><dd>Select yellow · Bottom left</dd></div>
+      <div class="home-shortcut"><dt><kbd>⌘</kbd> <kbd>5</kbd></dt><dd>Select green · Bottom right</dd></div>
+      <div class="session-shortcut"><dt><kbd>⌘</kbd> <kbd>1–9</kbd></dt><dd>Focus session by index</dd></div>
+      <div class="session-shortcut"><dt><kbd>⌃</kbd> <kbd>Tab</kbd></dt><dd>Focus next session</dd></div>
+      <div class="session-shortcut"><dt><kbd>⌃⇧</kbd> <kbd>Tab</kbd></dt><dd>Focus previous session</dd></div>
+      <div class="checklist-shortcut"><dt><kbd>⌘</kbd> <kbd>P</kbd></dt><dd>Find a note by name</dd></div>
+      <div class="checklist-shortcut"><dt><kbd>⌘</kbd> <kbd>1–9</kbd></dt><dd>Open note by explorer index</dd></div>
+      <div class="checklist-shortcut"><dt><kbd>⌃</kbd> <kbd>Tab</kbd></dt><dd>Open next note</dd></div>
+      <div class="checklist-shortcut"><dt><kbd>⌃⇧</kbd> <kbd>Tab</kbd></dt><dd>Open previous note</dd></div>
+      <div class="spotify-shortcut"><dt><kbd>⌘</kbd> <kbd>↑</kbd></dt><dd>Increase Spotify volume by 5%</dd></div>
+      <div class="spotify-shortcut"><dt><kbd>⌘</kbd> <kbd>↓</kbd></dt><dd>Decrease Spotify volume by 5%</dd></div>
+      <div class="enter-shortcut"><dt><kbd>Enter</kbd></dt><dd id="enterShortcutLabel">Open the selected page</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Close menu, or return home</dd></div>
+      <div><dt><kbd>⌘</kbd> <kbd>/</kbd></dt><dd>Toggle this menu</dd></div>
+      <div><dt><kbd>⌘</kbd> <kbd>Q</kbd></dt><dd>Quit Center</dd></div>
+    </dl>
+  </dialog>
 </body>
 </html>

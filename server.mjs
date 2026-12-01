@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { classify, updateRecord } from './state.mjs';
 import { ClaudeMonitor } from './claude.mjs';
+import { LeadsStore, serveLeads } from './leads.mjs';
+import { NotesStore, serveNotes } from './notes.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 let port = Number(process.env.PORT || 4317);
@@ -21,6 +23,9 @@ let connectionMessage = 'Connecting to the desktop app…';
 let pendingPublish;
 let totalUpdates = 0;
 const claude = new ClaudeMonitor(publish);
+const notes = new NotesStore(process.env.CENTER_NOTES_FILE || path.join(os.homedir(), 'Library/Application Support/Center/notes.json'));
+
+const leads = new LeadsStore(process.env.CENTER_LEADS_FILE || path.join(os.homedir(), 'Library/Application Support/Center/leads.json'));
 
 function snapshot() {
   return {
@@ -141,7 +146,7 @@ function connect() {
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const files = new Set(['index.html', 'app.js', 'theme.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'icons/appearance.svg', 'brand/center-mark.png', 'brand/center-icon.png']);
+const files = new Set(['index.html', 'app.js', 'leads.js', 'leads.css', 'spotify.js', 'notes.js', 'notes-model.js', 'notes-menu.js', 'icons/briefcase.svg', 'icons/trash.svg', 'icons/folder.svg', 'icons/folder-plus.svg', 'icons/file-lines.svg', 'icons/magnifying-glass.svg', 'icons/plus.svg', 'icons/chevron-right.svg', 'icons/box-archive.svg', 'icons/list-check.svg', 'icons/pen.svg', 'theme.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'icons/appearance.svg', 'icons/spotify.svg', 'icons/play.svg', 'icons/pause.svg', 'icons/backward-step.svg', 'icons/forward-step.svg', 'icons/volume-high.svg', 'icons/volume-low.svg', 'icons/volume-xmark.svg', 'brand/center-mark.png', 'brand/center-mark.svg', 'brand/center-icon.png', 'brand/brand.css']);
 const server = http.createServer(async (request, response) => {
   // No LAN listener, CORS, arbitrary file serving, shell strings, or remote origins.
   if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host)) {
@@ -149,8 +154,16 @@ const server = http.createServer(async (request, response) => {
   }
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://i.scdn.co; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
   const url = new URL(request.url, `http://127.0.0.1:${port}`);
+  if (url.pathname === '/api/leads' || url.pathname.startsWith('/api/leads/')) {
+    await serveLeads(request, response, leads, url.pathname, [`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
+    return;
+  }
+  if (url.pathname === '/api/notes') {
+    await serveNotes(request, response, notes, [`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
+    return;
+  }
   if (request.method === 'GET' && url.pathname === '/api/state') {
     response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify(snapshot())); return;
   }

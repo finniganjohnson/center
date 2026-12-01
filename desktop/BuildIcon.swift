@@ -1,48 +1,61 @@
 import AppKit
 
-// The user's custom Center brand mark. Interface icons still use local Font Awesome.
-// Deterministic jitter keeps the printed texture stable across every build.
-struct DitherRandom {
-    var state: UInt64 = 217
-    mutating func next() -> CGFloat {
-        state = state &* 6364136223846793005 &+ 1442695040888963407
-        return CGFloat(state >> 32) / CGFloat(UInt32.max)
-    }
+// The approved custom brand mark. Interface icons still use local Font Awesome.
+// Circle geometry is defined in assets/brand/center.json; colors and opacity
+// are rendered exactly instead of inheriting generated-image artifacts.
+struct Band: Decodable {
+    let radius: CGFloat
+    let width: CGFloat
 }
 
-func drawMark(base: Int, tile: Bool) {
+struct Identity: Decodable {
+    let brandColor: String
+    let tileColor: String
+    let edgeOpacity: CGFloat
+    let centerRadius: CGFloat
+    let bands: [Band]
+}
+
+let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+let identity = try JSONDecoder().decode(Identity.self, from: Data(contentsOf: root.appendingPathComponent("assets/brand/center.json")))
+let reach = identity.bands.map(\.radius).max()!
+
+func opacity(at radius: CGFloat) -> CGFloat {
+    1 - (1 - identity.edgeOpacity) * min(radius / reach, 1)
+}
+
+func color(_ hex: String, alpha: CGFloat = 1) -> NSColor {
+    let rgb = UInt32(hex.dropFirst(), radix: 16)!
+    return NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+                   green: CGFloat((rgb >> 8) & 255) / 255,
+                   blue: CGFloat(rgb & 255) / 255, alpha: alpha)
+}
+
+func circleBounds(radius: CGFloat) -> CGRect {
+    CGRect(x: 512 - radius, y: 512 - radius, width: radius * 2, height: radius * 2)
+}
+
+func drawMark(tile: Bool) {
     if tile {
         let shape = NSBezierPath(roundedRect: NSRect(x: 64, y: 64, width: 896, height: 896), xRadius: 196, yRadius: 196)
-        NSGradient(starting: NSColor(calibratedRed: 0.20, green: 0.19, blue: 0.16, alpha: 1),
-                   ending: NSColor(calibratedRed: 0.12, green: 0.115, blue: 0.10, alpha: 1))!.draw(in: shape, angle: -90)
+        color(identity.tileColor).setFill()
+        shape.fill()
     }
-    let spacing: CGFloat = base <= 16 ? 145 : base <= 32 ? 88 : base <= 64 ? 55 : 29
-    let dotRadius: CGFloat = base <= 16 ? 24 : base <= 32 ? 15 : base <= 64 ? 9 : 5.8
-    let reach: CGFloat = 340
-    let extent = Int(reach / spacing)
-    var random = DitherRandom()
-    for row in -extent...extent {
-        for column in -extent...extent {
-            let x = CGFloat(column) * spacing + (random.next() - 0.5) * spacing * 0.65
-            let y = CGFloat(row) * spacing + (random.next() - 0.5) * spacing * 0.65
-            let radius = sqrt(x * x + y * y)
-            let threshold = 0.05 + 0.95 * exp(-pow(radius / 220, 2))
-            let sample = random.next()
-            guard radius > 85, radius < reach, sample < threshold else { continue }
-            let size = dotRadius * (0.85 + random.next() * 0.3)
-            NSColor(calibratedRed: 0.93, green: 0.89, blue: 0.81, alpha: 0.72 + random.next() * 0.28).setFill()
-            NSBezierPath(ovalIn: NSRect(x: 512 + x - size, y: 512 + y - size, width: size * 2, height: size * 2)).fill()
-        }
+    let context = NSGraphicsContext.current!.cgContext
+    color(identity.brandColor).setFill()
+    context.fillEllipse(in: circleBounds(radius: identity.centerRadius))
+    for band in identity.bands {
+        color(identity.brandColor, alpha: opacity(at: band.radius)).setStroke()
+        context.setLineWidth(band.width)
+        context.strokeEllipse(in: circleBounds(radius: band.radius))
     }
-    let anchor: CGFloat = base <= 16 ? 90 : base <= 32 ? 65 : 49
-    NSColor(calibratedRed: 0.66, green: 0.73, blue: 0.59, alpha: 1).setFill()
-    NSBezierPath(ovalIn: NSRect(x: 512 - anchor, y: 512 - anchor, width: anchor * 2, height: anchor * 2)).fill()
 }
 
 func bitmap(width: Int, height: Int, draw: () -> Void) -> NSBitmapImageRep {
-    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+    let raw = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let image = raw.retagging(with: .sRGB)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)!
     draw()
@@ -54,12 +67,33 @@ func render(base: Int, scale: Int, tile: Bool = true) -> NSBitmapImageRep {
     let side = base * scale
     return bitmap(width: side, height: side) {
         NSGraphicsContext.current!.cgContext.scaleBy(x: CGFloat(side) / 1024, y: CGFloat(side) / 1024)
-        drawMark(base: base, tile: tile)
+        drawMark(tile: tile)
     }
 }
 
 func save(_ image: NSBitmapImageRep, to url: URL) throws {
     try image.representation(using: .png, properties: [:])!.write(to: url)
+}
+
+func svg(tile: Bool) -> String {
+    func number(_ value: CGFloat) -> String {
+        String(format: "%.6f", locale: Locale(identifier: "en_US_POSIX"), Double(value))
+    }
+    let bands = identity.bands.enumerated().map { index, band in
+        return "    <circle id=\"Band-\(index + 1)\" cx=\"512\" cy=\"512\" r=\"\(number(band.radius))\" fill=\"none\" stroke-width=\"\(number(band.width))\" opacity=\"\(number(opacity(at: band.radius)))\"/>"
+    }.joined(separator: "\n")
+    let background = tile ? "  <rect id=\"Background\" x=\"64\" y=\"64\" width=\"896\" height=\"896\" rx=\"196\" fill=\"\(identity.tileColor)\"/>\n" : ""
+    return """
+    <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+      <title>Center \(tile ? "app icon" : "brand mark")</title>
+      <!-- Change both Brand-mark fill and stroke to recolor the mark while preserving the opacity fade. -->
+    \(background)  <g id="Brand-mark" fill="\(identity.brandColor)" stroke="\(identity.brandColor)">
+        <circle id="Center-dot" cx="512" cy="512" r="\(number(identity.centerRadius))" stroke="none"/>
+    \(bands)
+      </g>
+    </svg>
+
+    """
 }
 
 let arguments = CommandLine.arguments
@@ -75,8 +109,13 @@ for base in [16, 32, 128, 256, 512] {
 }
 try save(render(base: 64, scale: 4, tile: false), to: web.appendingPathComponent("center-mark.png"))
 try save(render(base: 32, scale: 4), to: web.appendingPathComponent("center-icon.png"))
+try save(render(base: 512, scale: 2), to: web.appendingPathComponent("center-icon-1024.png"))
+try svg(tile: true).write(to: web.appendingPathComponent("center-icon.svg"), atomically: true, encoding: .utf8)
+try svg(tile: false).write(to: web.appendingPathComponent("center-mark.svg"), atomically: true, encoding: .utf8)
+// Generate the web token from the same identity as the native icon.
+try ":root { --brand: \(identity.brandColor); }\n".write(to: web.appendingPathComponent("brand.css"), atomically: true, encoding: .utf8)
 
-// A 1x contact sheet verifies the actual small-size geometry, not a scaled-down master.
+// A 1x contact sheet shows the geometry at actual display sizes.
 let sheet = bitmap(width: 760, height: 340) {
     NSColor(calibratedRed: 0.125, green: 0.122, blue: 0.110, alpha: 1).setFill()
     NSBezierPath(rect: NSRect(x: 0, y: 0, width: 760, height: 340)).fill()

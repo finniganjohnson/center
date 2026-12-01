@@ -26,21 +26,21 @@ Use warmth through color, spacing, typography, and restrained detail. The main v
 
 - **Surfaces:** warm charcoal, soft stone, or parchment; gently distinguish the desk from the cards resting on it. Start by warming the existing dark theme.
 - **Text:** warm off-white with readable secondary text. Use clear, comfortable type sizes and short labels.
-- **Accent:** muted sage for selection and orientation. Preserve distinct blue, amber, green, and red status signals, paired with text labels.
+- **Brand color:** `#0725eb`, confirmed in Figma November 17, 2026. The canonical value is in `assets/brand/center.json`; the icon build generates the web `--brand` token in `public/brand/brand.css`. Existing dashboard sage accents remain in place until a separate interface color pass. Preserve distinct blue, amber, green, and red status signals, paired with text labels.
 - **Shape:** modest corner rounding, soft borders, and subtle depth. Give each task a recognizable place.
 - **Motion:** brief, gentle transitions for meaningful changes. Keep the resting screen still and respect reduced-motion preferences.
 - **Density:** enough space to breathe, with the active work and useful controls visible immediately. Give task content more space than branding.
 - **Interface icons:** use the existing local Font Awesome assets consistently. The app's brand icon follows the custom direction below.
 
-## App icon direction
+## Approved app icon
 
-**User's concept:** a dithered pattern of spread-out points that increase in density toward a central dot.
+Refined November 17, 2026 after visual iteration and a Dock legibility review. The earlier reference is `assets/brand/center-approved.png`; the current production geometry is `assets/brand/center.json`.
 
-Use a clear, solid central dot as the anchor. Surround it with smaller points, dense near the center and increasingly sparse toward the edges. A slightly irregular distribution should suggest a dithered print texture. Keep the composition settled and still.
+Use one very large solid brand dot with two thick concentric bands wrapping around it on a pure-white rounded tile. On the 1024 px canvas, the dot has radius 200, the bands have centerline radii 280 and 376, and both bands are 64 px thick. Keep the white gaps between all three shapes clear.
 
-A starting palette to explore is warm charcoal with soft ivory points and an optional muted sage central dot. These colors are proposals, not a finalized icon specification.
+All three shapes use the same brand blue, `#0725eb`. The center dot is fully opaque. Each band has one uniform opacity, determined by its centerline radius: `alpha = 1 - 0.8 * radius / maximumBandRadius`. This gives approximately 40.4% opacity for the inner band and 20% for the outer band. The tile is pure white (`#ffffff`); the exterior is transparent. Production assets are rendered in sRGB to preserve the exact color values and clean edges.
 
-At small Dock sizes, simplify the pattern with fewer, larger points so the central anchor remains recognizable. Larger versions can carry more texture. Verify the icon at actual display sizes.
+All sizes use the same dot and two bands. `desktop/BuildIcon.swift` produces the native iconset, web favicon, transparent mark, 1024 px master, brand CSS token, and display-size preview sheet.
 
 The intended meaning: **attention can wander, and there is always a center to return to.**
 

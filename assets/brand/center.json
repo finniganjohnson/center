@@ -1,0 +1,16 @@
+{
+  "brandColor": "#0725eb",
+  "tileColor": "#ffffff",
+  "edgeOpacity": 0.2,
+  "centerRadius": 200,
+  "bands": [
+    {
+      "radius": 280,
+      "width": 64
+    },
+    {
+      "radius": 376,
+      "width": 64
+    }
+  ]
+}

@@ -35,20 +35,22 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleDisplayName</key><string>Center</string>
   <key>CFBundleExecutable</key><string>CallLight</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.3.0</string>
-  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundleShortVersionString</key><string>0.3.5</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>CFBundleIconFile</key><string>Center</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Center shows your current Spotify track and lets you control playback from the green page.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 `;
 await writeFile(path.join(contents, 'Info.plist'), plist);
+await cp(path.join(root, 'desktop/spotify.js'), path.join(resources, 'spotify.js'));
 const iconset = path.join(build, 'Center.iconset');
 run('/usr/bin/xcrun', ['swift', 'desktop/BuildIcon.swift', iconset, path.join(root, 'public/brand')]);
-for (const file of ['server.mjs', 'claude.mjs', 'state.mjs', 'package.json', 'public']) {
+for (const file of ['server.mjs', 'claude.mjs', 'state.mjs', 'notes.mjs', 'leads.mjs', 'file-lock.mjs', 'package.json', 'public']) {
   await cp(path.join(root, file), path.join(resources, 'app', file), { recursive: true });
 }
 // Node from the local installation is bundled so Finder launches do not need a shell PATH.
@@ -59,7 +61,7 @@ const license = await readFile(licensePath);
 await writeFile(path.join(resources, 'Node-LICENSE.txt'), license);
 const target = `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macosx13.0`;
 run('/usr/bin/xcrun', ['swiftc', '-swift-version', '5', '-O', '-target', target,
-  '-framework', 'AppKit', '-framework', 'WebKit', 'desktop/CallLight.swift', '-o', path.join(executable, 'CallLight')]);
+  '-framework', 'AppKit', '-framework', 'WebKit', '-framework', 'Carbon', 'desktop/CallLight.swift', 'desktop/SpotifyController.swift', '-o', path.join(executable, 'CallLight')]);
 run('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', path.join(resources, 'Center.icns')]);
 run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', path.join(executable, 'node')]);
 run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', app]);

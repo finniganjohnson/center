@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSToolbarDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var backend: Process?
@@ -14,6 +14,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var startupTimer: Timer?
     private var quitting = false
     private var showingError = false
+    private enum NotesAction { case quit, reload }
+    private var pendingNotesAction: NotesAction?
+    private var notesSaveRequest: UUID?
+    private var notesSaveTimer: Timer?
+    private let spotify = SpotifyController()
     private var theme = UserDefaults.standard.string(forKey: "CenterTheme") == "light" ? "light" : "dark"
     private let bigScreenID = NSToolbarItem.Identifier("CenterBigScreen")
     private let appearanceID = NSToolbarItem.Identifier("CenterAppearance")
@@ -27,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(self, name: "callLight")
+        configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "spotify")
         configuration.userContentController.addUserScript(themeScript())
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -74,6 +80,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         appItem.submenu = appMenu
         menu.addItem(appItem)
 
+        let fileItem = NSMenuItem()
+        let fileMenu = NSMenu(title: "File")
+        let newNote = NSMenuItem(title: "New Note", action: #selector(createNote), keyEquivalent: "n")
+        newNote.target = self
+        fileMenu.addItem(newNote)
+        let quickOpen = NSMenuItem(title: "Quick Open Note…", action: #selector(quickOpenNote), keyEquivalent: "p")
+        quickOpen.target = self
+        fileMenu.addItem(quickOpen)
+        fileItem.submenu = fileMenu
+        menu.addItem(fileItem)
+
         let editItem = NSMenuItem()
         let editMenu = NSMenu(title: "Edit")
         editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
@@ -81,8 +98,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         editItem.submenu = editMenu
         menu.addItem(editItem)
 
+        let formatItem = NSMenuItem()
+        let formatMenu = NSMenu(title: "Format")
+        let checklist = NSMenuItem(title: "Checklist", action: #selector(startChecklist), keyEquivalent: "l")
+        checklist.keyEquivalentModifierMask = [.command, .shift]
+        checklist.target = self
+        formatMenu.addItem(checklist)
+        formatItem.submenu = formatMenu
+        menu.addItem(formatItem)
+
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: "View")
+        // Escape is handled in the page so an open dialog closes first.
+        let home = NSMenuItem(title: "Home", action: #selector(goHome), keyEquivalent: "")
+        home.target = self
+        viewMenu.addItem(home)
+        for index in 1...9 {
+            let page = NSMenuItem(title: "Select \(index)", action: #selector(selectPage(_:)), keyEquivalent: String(index))
+            page.tag = index
+            page.target = self
+            viewMenu.addItem(page)
+        }
+        let nextSession = NSMenuItem(title: "Next Item", action: #selector(focusNextSession), keyEquivalent: "\t")
+        nextSession.keyEquivalentModifierMask = [.control]
+        nextSession.target = self
+        viewMenu.addItem(nextSession)
+        let previousSession = NSMenuItem(title: "Previous Item", action: #selector(focusPreviousSession), keyEquivalent: "\t")
+        previousSession.keyEquivalentModifierMask = [.control, .shift]
+        previousSession.target = self
+        viewMenu.addItem(previousSession)
+        let shortcuts = NSMenuItem(title: "Keyboard Shortcuts", action: #selector(showShortcuts), keyEquivalent: "/")
+        shortcuts.target = self
+        viewMenu.addItem(shortcuts)
+        viewMenu.addItem(.separator())
         let reload = NSMenuItem(title: "Reload Dashboard", action: #selector(reloadDashboard), keyEquivalent: "r")
         reload.target = self
         viewMenu.addItem(reload)
@@ -102,8 +150,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         NSApp.mainMenu = menu
     }
 
-    @objc private func reloadDashboard() { if serverURL != nil { webView.reload() } }
+    @objc private func reloadDashboard() {
+        guard serverURL != nil, pendingNotesAction == nil else { return }
+        protectNotesBefore(.reload)
+    }
     @objc private func toggleFullScreen() { window.toggleFullScreen(nil) }
+    @objc private func createNote() {
+        guard pendingNotesAction == nil else { return }
+        webView.evaluateJavaScript("window.centerRunShortcut?.('newNote')", completionHandler: nil)
+    }
+    @objc private func startChecklist() {
+        guard pendingNotesAction == nil else { return }
+        webView.evaluateJavaScript("window.centerRunShortcut?.('checklist')", completionHandler: nil)
+    }
+    @objc private func quickOpenNote() {
+        guard pendingNotesAction == nil else { return }
+        webView.evaluateJavaScript("window.centerRunShortcut?.('quickOpen')", completionHandler: nil)
+    }
+    @objc private func goHome() { webView.evaluateJavaScript("window.centerRunShortcut?.('home')", completionHandler: nil) }
+    @objc private func showShortcuts() { webView.evaluateJavaScript("window.centerRunShortcut?.('help')", completionHandler: nil) }
+    @objc private func focusNextSession() { webView.evaluateJavaScript("window.centerRunShortcut?.('nextSession')", completionHandler: nil) }
+    @objc private func focusPreviousSession() { webView.evaluateJavaScript("window.centerRunShortcut?.('previousSession')", completionHandler: nil) }
+    @objc private func selectPage(_ sender: NSMenuItem) {
+        guard (1...9).contains(sender.tag) else { return }
+        webView.evaluateJavaScript("window.centerRunShortcut?.('\(sender.tag)')", completionHandler: nil)
+    }
 
     private func themeScript() -> WKUserScript {
         // Only a closed set of locally stored values is interpolated into this script.
@@ -269,10 +340,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         decisionHandler(sameOrigin ? .allow : .cancel)
     }
 
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.name == "spotify", message.frameInfo.isMainFrame, let serverURL = serverURL,
+              message.frameInfo.securityOrigin.protocol == "http",
+              message.frameInfo.securityOrigin.host == "127.0.0.1",
+              message.frameInfo.securityOrigin.port == serverURL.port,
+              let body = message.body as? [String: String], let action = body["action"] else {
+            replyHandler(nil, "Unrecognized Spotify request"); return
+        }
+        spotify.request(action, value: body["value"]) { result in replyHandler(result, nil) }
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { fail("Could not load the dashboard: \(error.localizedDescription)") }
     }
 
+    // Keep the window and its backend alive until the last edit has reached disk.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        NSApp.terminate(nil)
+        return false
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitting || serverURL == nil { return .terminateNow }
+        if pendingNotesAction == .quit { return .terminateLater }
+        if pendingNotesAction != nil { return .terminateCancel }
+        protectNotesBefore(.quit)
+        return .terminateLater
+    }
+    private func protectNotesBefore(_ action: NotesAction) {
+        pendingNotesAction = action
+        let request = UUID()
+        notesSaveRequest = request
+        let finish: (Bool) -> Void = { [weak self] saved in
+            guard let self = self, self.notesSaveRequest == request else { return }
+            self.notesSaveRequest = nil
+            self.notesSaveTimer?.invalidate()
+            self.notesSaveTimer = nil
+            let proceed: (Bool) -> Void = { [weak self] allowed in
+                guard let self = self else { return }
+                self.pendingNotesAction = nil
+                if !allowed { self.webView.evaluateJavaScript("window.centerNotesResumeEditing?.(); document.body.inert = false", completionHandler: nil) }
+                if action == .quit { NSApp.reply(toApplicationShouldTerminate: allowed) }
+                else if allowed { self.webView.reload() }
+            }
+            if saved { proceed(true); return }
+            let alert = NSAlert()
+            alert.messageText = "Your latest notes haven’t been saved"
+            alert.informativeText = "Keep Center open to retry saving, or continue without saving those edits."
+            alert.addButton(withTitle: "Keep Working")
+            alert.addButton(withTitle: action == .quit ? "Quit Without Saving" : "Reload Without Saving")
+            alert.beginSheetModal(for: self.window) { response in proceed(response == .alertSecondButtonReturn) }
+        }
+        // A stalled web process must still offer a way to leave the app.
+        let timer = Timer(timeInterval: 12, repeats: false) { _ in finish(false) }
+        notesSaveTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .modalPanel)
+        webView.callAsyncJavaScript("""
+            if (!window.centerNotesPrepareToLeave) return true;
+            return await window.centerNotesPrepareToLeave() === true;
+            """, arguments: [:], in: nil, in: .page) { result in
+                switch result {
+                case .success(let value): finish(value as? Bool == true)
+                case .failure: finish(false)
+                }
+            }
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         window.makeKeyAndOrderFront(nil)
@@ -280,6 +414,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
+        spotify.stop()
+        notesSaveTimer?.invalidate()
         startupTimer?.invalidate()
         outputPipe?.fileHandleForReading.readabilityHandler = nil
         errorPipe?.fileHandleForReading.readabilityHandler = nil
@@ -288,7 +424,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.run()
+@main
+struct CenterApplication {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.run()
+    }
+}

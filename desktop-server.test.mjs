@@ -35,6 +35,12 @@ test('desktop server chooses a free port and exits when its owning app disconnec
   assert.equal(brand.status, 200);
   assert.equal(brand.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await brand.arrayBuffer()).subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  for (const icon of ['volume-high', 'volume-low', 'volume-xmark']) {
+    const asset = await fetch(new URL(`/icons/${icon}.svg`, url));
+    assert.equal(asset.status, 200, `${icon} must be served to the Spotify player`);
+    assert.equal(asset.headers.get('content-type'), 'image/svg+xml');
+    assert.match(await asset.text(), /<svg /);
+  }
   const state = await fetch(new URL('/api/state', url));
   assert.equal(state.status, 200);
   assert.ok(Array.isArray((await state.json()).threads));
