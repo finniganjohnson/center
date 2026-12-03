@@ -7,18 +7,21 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { classify, updateRecord } from './state.mjs';
+import { readCodexCatalog } from './codex-catalog.mjs';
 import { ClaudeMonitor } from './claude.mjs';
 import { LeadsStore, serveLeads } from './leads.mjs';
 import { NotesStore, serveNotes } from './notes.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 let port = Number(process.env.PORT || 4317);
-const socketPath = process.env.CODEX_IPC_SOCKET || path.join(os.homedir(), '.codex/ipc/ipc.sock');
+const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+const socketPath = process.env.CODEX_IPC_SOCKET || path.join(codexHome, 'ipc/ipc.sock');
 const records = new Map();
 const subscriptions = new Map();
 const browsers = new Set();
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let socket, clientId, connected = false, stopping = false;
+let catalogLaunch;
 let connectionMessage = 'Connecting to the desktop app…';
 let pendingPublish;
 let totalUpdates = 0;
@@ -28,16 +31,17 @@ const notes = new NotesStore(process.env.CENTER_NOTES_FILE || path.join(os.homed
 const leads = new LeadsStore(process.env.CENTER_LEADS_FILE || path.join(os.homedir(), 'Library/Application Support/Center/leads.json'));
 
 function snapshot() {
+  const codexAvailable = connected || Boolean(catalogLaunch);
   return {
-    connected: connected || claude.connected,
-    connectionMessage: `${connected ? 'Codex connected' : 'Codex reconnecting'} · ${claude.message}`,
-    sources: { codex: { connected, message: connectionMessage }, claude: { connected: claude.connected, message: claude.message } },
+    connected: codexAvailable || claude.connected,
+    connectionMessage: `${catalogLaunch ? 'Codex local catalog' : connected ? 'Codex connected' : 'Codex reconnecting'} · ${claude.message}`,
+    sources: { codex: { connected: codexAvailable, message: connectionMessage }, claude: { connected: claude.connected, message: claude.message } },
     totalUpdates: totalUpdates + claude.updates, now: Date.now(),
     threads: [...[...records].map(([key, record]) => ({
       key, id: record.meta.id, hostId: record.hostId, provider: 'codex', targetKind: 'desktop', actionLabel: 'Open Codex desktop',
       title: record.meta.title || 'Untitled chat',
       project: record.meta.cwd ? path.basename(record.meta.cwd) : 'Codex',
-      status: connected && !record.unavailable ? classify(record.meta, record.ready) : 'unknown',
+      status: codexAvailable && !record.unavailable ? classify(record.meta, record.ready) : 'unknown',
       receivedAt: record.receivedAt,
       activeFlags: record.meta.threadRuntimeStatus?.activeFlags || [],
       url: `codex://threads/${record.meta.id}${record.hostId === 'local' ? '' : '?hostId=' + encodeURIComponent(record.hostId)}`,
@@ -80,6 +84,8 @@ function onMessage(message) {
     return;
   }
   if (message.type === 'response' && message.method === 'initialize' && message.resultType === 'success') {
+    for (const [key, record] of records) if (record.catalog) records.delete(key);
+    catalogLaunch = null;
     clientId = message.result.clientId; connected = true;
     connectionMessage = 'Connected to Codex on this Mac';
     for (const { id, hostId } of subscriptions.values()) follow(id, hostId, true);
@@ -121,6 +127,25 @@ function onMessage(message) {
   }
 }
 
+async function refreshCatalog() {
+  const { launch, sessions } = await readCodexCatalog(codexHome);
+  if (stopping) return;
+  const next = new Map();
+  for (const { id, title, cwd, active } of sessions) {
+    if (!uuid.test(id)) continue;
+    const key = `local:${id}`;
+    const previous = catalogLaunch === launch ? records.get(key) : null;
+    const ready = !active && (previous?.ready || previous?.meta.threadRuntimeStatus.type === 'active');
+    next.set(key, { catalog: true, hostId: 'local', receivedAt: Date.now(), ready: Boolean(ready),
+      meta: { id, title, cwd, threadRuntimeStatus: { type: active ? 'active' : 'idle' } } });
+  }
+  records.clear();
+  for (const [key, record] of next) records.set(key, record);
+  catalogLaunch = launch;
+  connectionMessage = 'Reading local Codex session activity';
+  totalUpdates++;
+}
+
 function connect() {
   let buffer = Buffer.alloc(0);
   socket = net.createConnection(socketPath);
@@ -137,16 +162,22 @@ function connect() {
     }
   });
   socket.on('error', () => {});
-  socket.on('close', () => {
+  socket.on('close', async () => {
     connected = false; clientId = null;
-    for (const record of records.values()) record.unavailable = true;
-    connectionMessage = 'Desktop connection lost. Reconnecting…'; publish();
-    if (!stopping) setTimeout(connect, 2000);
+    if (stopping) return;
+    connectionMessage = 'Desktop connection lost. Reconnecting…';
+    try {
+      if (!process.env.CODEX_IPC_SOCKET) await refreshCatalog();
+    } catch {
+      catalogLaunch = null;
+    }
+    if (!catalogLaunch) for (const record of records.values()) record.unavailable = true;
+    if (!stopping) { publish(); setTimeout(connect, 2000); }
   });
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const files = new Set(['index.html', 'app.js', 'leads.js', 'leads.css', 'spotify.js', 'notes.js', 'notes-model.js', 'notes-menu.js', 'icons/briefcase.svg', 'icons/trash.svg', 'icons/folder.svg', 'icons/folder-plus.svg', 'icons/file-lines.svg', 'icons/magnifying-glass.svg', 'icons/plus.svg', 'icons/chevron-right.svg', 'icons/box-archive.svg', 'icons/list-check.svg', 'icons/pen.svg', 'theme.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'icons/appearance.svg', 'icons/spotify.svg', 'icons/play.svg', 'icons/pause.svg', 'icons/backward-step.svg', 'icons/forward-step.svg', 'icons/volume-high.svg', 'icons/volume-low.svg', 'icons/volume-xmark.svg', 'brand/center-mark.png', 'brand/center-mark.svg', 'brand/center-icon.png', 'brand/brand.css']);
+const files = new Set(['index.html', 'app.js', 'leads.js', 'leads.css', 'spotify.js', 'notes.js', 'notes-model.js', 'notes-text.js', 'notes-menu.js', 'icons/briefcase.svg', 'icons/trash.svg', 'icons/folder.svg', 'icons/folder-plus.svg', 'icons/file-lines.svg', 'icons/magnifying-glass.svg', 'icons/plus.svg', 'icons/chevron-right.svg', 'icons/box-archive.svg', 'icons/list-check.svg', 'icons/pen.svg', 'theme.js', 'style.css', 'icons/open.svg', 'icons/expand.svg', 'icons/appearance.svg', 'icons/spotify.svg', 'icons/play.svg', 'icons/pause.svg', 'icons/backward-step.svg', 'icons/forward-step.svg', 'icons/volume-high.svg', 'icons/volume-low.svg', 'icons/volume-xmark.svg', 'brand/center-mark.png', 'brand/center-mark.svg', 'brand/center-icon.png', 'brand/brand.css']);
 const server = http.createServer(async (request, response) => {
   // No LAN listener, CORS, arbitrary file serving, shell strings, or remote origins.
   if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host)) {
@@ -201,7 +232,8 @@ const server = http.createServer(async (request, response) => {
     const target = `codex://threads/${record.meta.id}${record.hostId === 'local' ? '' : '?hostId=' + encodeURIComponent(record.hostId)}`;
     execFile('/usr/bin/open', [target], error => {
       if (error) { response.writeHead(500).end('Could not open desktop chat'); return; }
-      record.ready = false; publish(); response.writeHead(204).end();
+      const current = records.get(key); if (current) current.ready = false;
+      publish(); response.writeHead(204).end();
     }); return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);

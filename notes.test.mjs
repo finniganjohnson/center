@@ -450,3 +450,41 @@ test('concurrent same-named folders get distinct sibling names but keep names in
   assert.equal(merged.folders.find(folder => folder.id === 'local').name, 'Ideas (2)');
   assert.equal(merged.folders.find(folder => folder.id === 'child').name, 'Ideas');
 });
+
+test('existing checklists open in body order and inline edits persist across reloads', async t => {
+  const { noteText } = await import('./public/notes-text.js');
+  const { file, store } = await temporaryStore(t);
+  const legacy = { ...card(), items: [{ id: 'a', text: 'Task', done: true }] };
+  const body = noteText(legacy);
+  assert.equal(body, 'Remember this\n☑ Task');
+  const edited = { ...legacy, kind: 'inline', body: body + '\nFollow-up\n☐ Next', items: [] };
+  await store.save({ revision: 0, cards: [edited] });
+  const saved = await new NotesStore(file).read();
+  assert.equal(saved.version, 4);
+  assert.equal(noteText(saved.cards[0]), edited.body);
+});
+
+test('inline notes retain the separate prose and task budgets', async t => {
+  const { store } = await temporaryStore(t);
+  const prose = 'a'.repeat(20000), task = '☐ ' + 'b'.repeat(1000);
+  const inline = body => ({ ...card(), kind: 'inline', body });
+  await store.save({ revision: 0, cards: [inline(prose + '\n' + task)] });
+  for (const invalid of [prose + 'a', task + 'b', Array(101).fill('☐ x').join('\n')]) {
+    await assert.rejects(store.save({ revision: 1, cards: [inline(invalid)] }), error => error.status === 400);
+  }
+});
+
+test('checklist commands insert at the caret, retain selected text and exit an empty task', async () => {
+  const { checklistEdit } = await import('./public/notes-text.js');
+  const apply = (text, start, end, key) => {
+    const edit = checklistEdit(text, start, end, key);
+    return text.slice(0, edit.start) + edit.value + text.slice(edit.end);
+  };
+  assert.equal(apply('abovebelow', 5, 5, 'Checklist'), 'above\n☐ \nbelow');
+  assert.equal(apply('one\ntwo', 0, 4, 'Checklist'), '☐ one\ntwo');
+  assert.equal(apply('☑ task', 0, 0, 'Checklist'), '☐ \n☑ task');
+  assert.equal(apply('a\nb\nc', 2, 5, 'Checklist'), 'a\n☐ b\n☐ c');
+  assert.equal(apply('☑ one\nafter', 5, 5, 'Enter'), '☑ one\n☐ \nafter');
+  assert.equal(apply('☑ one\n☐ \nafter', 8, 8, 'Enter'), '☑ one\n\nafter');
+  assert.equal(checklistEdit('normal', 3, 3, 'Enter'), null);
+});

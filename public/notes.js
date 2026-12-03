@@ -1,3 +1,4 @@
+import { noteText, checklistEdit, taskLine, validNoteText } from './notes-text.js';
 import { canApplyLoadedBoard, mergeNoteWorkspace, orderedNotes, searchNotes, noteNavigationTarget, orderedFolders, folderPath, trashEntry, restoreEntry } from './notes-model.js';
 import { createNotesMenu } from './notes-menu.js';
 
@@ -137,6 +138,7 @@ function flush() {
   return saving;
 }
 
+const hasChecklist = card => card.items.length > 0 || taskLine.test(card.body);
 const noteTitle = card => card.title.trim() || 'Untitled note';
 const currentNotes = () => orderedNotes(cards, folders, archived, trashed);
 const currentNote = () => cards.find(card => card.id === activeID);
@@ -156,7 +158,7 @@ function rememberEditor() {
   const previous = editorStates.get(activeID) || {};
   const inside = board.contains(active) && active.dataset.field;
   editorStates.set(activeID, { ...previous, scroll: editorScroll.scrollTop, ...(inside ? {
-    field: active.dataset.field, item: active.dataset.item, start: active.selectionStart, end: active.selectionEnd,
+    field: active.dataset.field, start: active.selectionStart, end: active.selectionEnd,
   } : {}) });
   return Boolean(inside);
 }
@@ -164,13 +166,12 @@ board.addEventListener('focusout', event => {
   const input = event.target;
   const id = input.closest('[data-note-id]')?.dataset.noteId;
   if (!id || !input.dataset.field) return;
-  editorStates.set(id, { field: input.dataset.field, item: input.dataset.item, start: input.selectionStart, end: input.selectionEnd, scroll: editorScroll.scrollTop });
+  editorStates.set(id, { field: input.dataset.field, start: input.selectionStart, end: input.selectionEnd, scroll: editorScroll.scrollTop });
 });
 function focusEditor(field) {
   const state = editorStates.get(activeID) || {};
   const inputs = [...board.querySelectorAll('[data-field]')];
-  const target = inputs.find(input => input.dataset.field === (field || state.field || 'body')
-    && (!state.item || field || input.dataset.item === state.item)) || board.querySelector('.note-body');
+  const target = inputs.find(input => input.dataset.field === (field || state.field || 'body')) || board.querySelector('.note-body');
   target?.focus({ preventScroll: true });
   if (target && !field && Number.isInteger(state.start)) target.setSelectionRange(state.start, state.end);
   editorScroll.scrollTop = state.scroll || 0;
@@ -328,7 +329,7 @@ function renderSidebar() {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'notes-note-link'; button.dataset.noteLink = card.id;
       button.setAttribute('aria-current', String(card.id === activeID)); button.title = noteTitle(card);
       const index = notes.findIndex(note => note.id === card.id) + 1;
-      button.append(icon(card.items.length ? 'list-check' : 'file-lines'), span(noteTitle(card), 'notes-note-label'));
+      button.append(icon(hasChecklist(card) ? 'list-check' : 'file-lines'), span(noteTitle(card), 'notes-note-label'));
       if (index <= 9) { button.append(span(`⌘${index}`, 'notes-note-index')); button.setAttribute('aria-keyshortcuts', `Meta+${index}`); }
       button.addEventListener('click', () => openNote(card.id)); contents.append(button);
     }
@@ -374,64 +375,80 @@ function render(keepFocus = false) {
   title.readOnly = trashed;
   title.placeholder = 'Untitled note'; title.value = card.title; title.setAttribute('aria-label', 'Note title'); title.dataset.field = 'title';
   title.addEventListener('input', () => { card.title = title.value; changed(); updateTitle(card); });
-  const body = document.createElement('textarea'); body.className = 'note-body'; body.maxLength = 20000;
+  const body = document.createElement('textarea'); body.className = 'note-body';
   body.readOnly = trashed;
-  body.placeholder = 'Start writing…'; body.value = card.body; body.dataset.field = 'body'; body.setAttribute('aria-label', 'Note text');
+  body.placeholder = 'Start writing…'; body.value = noteText(card); body.dataset.field = 'body'; body.setAttribute('aria-label', 'Note text');
   title.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault(); event.stopPropagation();
     body.focus();
   });
-  const resizeBody = () => { body.style.height = '0px'; body.style.height = `${body.scrollHeight}px`; };
-  body.addEventListener('input', () => { card.body = body.value; changed(); resizeBody(); });
-  article.append(title, body);
-  const list = document.createElement('div'); list.className = 'note-checklist';
-  const add = document.createElement('button'); add.type = 'button'; add.className = 'note-add-item'; add.textContent = '+ Add item';
-  const updateChecklist = () => {
-    const hasItems = card.items.length > 0;
-    list.hidden = add.hidden = !hasItems;
-    article.classList.toggle('note-has-checklist', hasItems);
-    add.disabled = checklistButton.disabled = trashed || card.items.length >= 100;
-    resizeBody();
+  const writingArea = document.createElement('div'); writingArea.className = 'note-writing-area';
+  const layout = document.createElement('div'); layout.className = 'note-body-layout';
+  const drawText = () => {
+    const fragment = document.createDocumentFragment();
+    const appendText = (text, className) => {
+      const run = span(text, className);
+      run.setAttribute('aria-hidden', 'true');
+      fragment.append(run);
+    };
+    let previousEnd = 0;
+    for (const match of body.value.matchAll(/^[☐☑] (.*)$/gmu)) {
+      const start = match.index;
+      appendText(body.value.slice(previousEnd, start));
+      const line = match[0];
+      const hit = span('', 'note-task-hit');
+      const mark = span(line[0]); mark.setAttribute('aria-hidden', 'true');
+      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = line[0] === '☑';
+      check.disabled = trashed; check.setAttribute('aria-label', match[1] || 'Checklist item');
+      check.addEventListener('change', () => {
+        const index = [...layout.querySelectorAll('input')].indexOf(check);
+        replaceText({ start, end: start + 1, value: check.checked ? '☑' : '☐' });
+        layout.querySelectorAll('input')[index]?.focus({ preventScroll: true });
+      });
+      hit.append(mark, check); fragment.append(hit);
+      appendText(line.slice(1), check.checked ? 'note-task-done' : '');
+      previousEnd = start + line.length;
+    }
+    appendText(body.value.slice(previousEnd) + '\u200b');
+    layout.replaceChildren(fragment);
   };
-  const addItem = () => {
-    if (trashed || card.items.length >= 100) return;
-    const item = { id: crypto.randomUUID(), text: '', done: false };
-    card.items.push(item); appendItem(item); changed(); updateChecklist(); renderSidebar();
-    list.lastElementChild.querySelector('input[type="text"]').focus();
+  const allowsEdit = (start, end, value) => {
+    const next = body.value.slice(0, start) + value + body.value.slice(end);
+    if (validNoteText(next) || !validNoteText(body.value)) return true;
+    setStatus('Note limit reached (20,000 text characters, 100 tasks, 1,000 characters per task).');
+    return false;
   };
-  const appendItem = item => {
-    const row = document.createElement('div'); row.className = 'note-check-row'; row.dataset.done = String(item.done);
-    const check = document.createElement('input'); check.type = 'checkbox'; check.checked = item.done; check.disabled = trashed;
-    check.setAttribute('aria-label', item.text ? `Complete ${item.text}` : 'Complete item');
-    check.addEventListener('change', () => { item.done = check.checked; row.dataset.done = String(item.done); changed(); });
-    const text = document.createElement('input'); text.type = 'text'; text.readOnly = trashed; text.value = item.text; text.maxLength = 1000;
-    text.placeholder = 'Something to do…'; text.setAttribute('aria-label', 'Checklist item'); text.dataset.field = 'item'; text.dataset.item = item.id;
-    text.addEventListener('input', () => { item.text = text.value; check.setAttribute('aria-label', item.text ? `Complete ${item.text}` : 'Complete item'); changed(); });
-    text.addEventListener('keydown', event => {
-      if (trashed || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        event.preventDefault(); event.stopPropagation();
-        const adjacent = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
-        const target = adjacent?.querySelector('input[type="text"]');
-        if (target) { const position = Math.min(text.selectionStart, target.value.length); target.focus(); target.setSelectionRange(position, position); }
-      }
-      if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); addItem(); }
-      if (event.key === 'Backspace' && text.value === '') {
-        event.preventDefault(); event.stopPropagation();
-        const adjacent = row.previousElementSibling || row.nextElementSibling;
-        card.items.splice(card.items.indexOf(item), 1); row.remove(); updateChecklist(); changed(); renderSidebar();
-        const target = adjacent?.querySelector('input[type="text"]') || body;
-        target.focus(); target.setSelectionRange(target.value.length, target.value.length);
-      }
-    });
-    row.append(check, text); list.append(row);
+  body.addEventListener('beforeinput', event => {
+    if (!event.cancelable || event.isComposing || !event.inputType.startsWith('insert')) return;
+    const value = event.inputType === 'insertLineBreak' ? '\n' : event.data;
+    if (typeof value === 'string' && !allowsEdit(body.selectionStart, body.selectionEnd, value)) event.preventDefault();
+  });
+  const replaceText = ({ start, end, value, caret }) => {
+    if (!allowsEdit(start, end, value)) return;
+    body.focus(); body.setSelectionRange(start, end);
+    // WebKit keeps native undo and clipboard edits in the same history.
+    document.execCommand(value ? 'insertText' : 'delete', false, value);
+    if (caret !== undefined) body.setSelectionRange(caret, caret);
   };
-  card.items.forEach(appendItem);
-  add.addEventListener('click', addItem);
-  checklistButton.onclick = addItem;
-  article.append(list, add); board.append(article);
-  updateChecklist(); updateTitle(card); controls();
+  body.addEventListener('input', () => {
+    const hadChecklist = hasChecklist(card);
+    card.body = body.value; card.items = [];
+    if (hasChecklist(card)) card.kind = 'inline';
+    drawText(); changed();
+    if (hadChecklist !== hasChecklist(card)) renderSidebar();
+  });
+  body.addEventListener('keydown', event => {
+    if (trashed || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.key !== 'Enter' && event.key !== 'Backspace') return;
+    const edit = checklistEdit(body.value, body.selectionStart, body.selectionEnd, event.key);
+    if (edit) { event.preventDefault(); replaceText(edit); }
+  });
+  checklistButton.onclick = () => {
+    if (!trashed) replaceText(checklistEdit(body.value, body.selectionStart, body.selectionEnd, 'Checklist'));
+  };
+  writingArea.append(body, layout); article.append(title, writingArea); board.append(article);
+  drawText(); updateTitle(card); controls();
   if (restoreFocus) focusEditor();
 }
 
@@ -558,7 +575,7 @@ function renderQuickResults() {
     const option = document.createElement('button'); option.type = 'button'; option.tabIndex = -1;
     option.id = `quick-note-${card.id}`; option.className = 'notes-quick-result'; option.setAttribute('role', 'option');
     option.setAttribute('aria-selected', String(index === quickIndex));
-    option.append(icon(card.items.length ? 'list-check' : 'file-lines'), span(noteTitle(card), 'notes-quick-title'), span(folderTitle(card.folderId), 'notes-quick-folder'));
+    option.append(icon(hasChecklist(card) ? 'list-check' : 'file-lines'), span(noteTitle(card), 'notes-quick-title'), span(folderTitle(card.folderId), 'notes-quick-folder'));
     option.addEventListener('click', () => { quickDialog.close(); openNote(card.id); }); quickList.append(option);
   });
   const selected = quickList.children[quickIndex];
@@ -618,9 +635,5 @@ window.centerNotesSetVisible = show => {
 };
 window.addEventListener('beforeunload', event => { if (dirty()) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty()) flush(); });
-window.addEventListener('resize', () => {
-  const body = board.querySelector('.note-body');
-  if (body) { body.style.height = '0px'; body.style.height = `${body.scrollHeight}px`; }
-});
 controls();
 window.centerNotesSetVisible(document.body.dataset.view === 'color' && document.body.dataset.page === 'red');

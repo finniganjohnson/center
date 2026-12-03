@@ -50,7 +50,7 @@ await writeFile(path.join(contents, 'Info.plist'), plist);
 await cp(path.join(root, 'desktop/spotify.js'), path.join(resources, 'spotify.js'));
 const iconset = path.join(build, 'Center.iconset');
 run('/usr/bin/xcrun', ['swift', 'desktop/BuildIcon.swift', iconset, path.join(root, 'public/brand')]);
-for (const file of ['server.mjs', 'claude.mjs', 'state.mjs', 'notes.mjs', 'leads.mjs', 'file-lock.mjs', 'package.json', 'public']) {
+for (const file of ['server.mjs', 'codex-catalog.mjs', 'claude.mjs', 'state.mjs', 'notes.mjs', 'leads.mjs', 'file-lock.mjs', 'package.json', 'public']) {
   await cp(path.join(root, file), path.join(resources, 'app', file), { recursive: true });
 }
 // Node from the local installation is bundled so Finder launches do not need a shell PATH.

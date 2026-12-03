@@ -1,3 +1,4 @@
+import { validNoteText } from './public/notes-text.js';
 import { open, readFile, rename, unlink } from 'node:fs/promises';
 import { FileLock, FileLockError } from './file-lock.mjs';
 import { randomUUID } from 'node:crypto';
@@ -39,9 +40,10 @@ function cardsFrom(value) {
   if (!Array.isArray(value) || value.length > 400 || value.filter(card => !card?.conflictOf).length > 200) invalid();
   const seen = new Set();
   const cards = value.map(card => {
-    if (!card || typeof card.id !== 'string' || !idPattern.test(card.id) || seen.has(card.id) || !['note', 'checklist'].includes(card.kind)
-      || typeof card.title !== 'string' || card.title.length > 200 || typeof card.body !== 'string' || card.body.length > 20000
+    if (!card || typeof card.id !== 'string' || !idPattern.test(card.id) || seen.has(card.id) || !['note', 'checklist', 'inline'].includes(card.kind)
+      || typeof card.title !== 'string' || card.title.length > 200 || typeof card.body !== 'string'
       || typeof card.archived !== 'boolean' || !Array.isArray(card.items) || card.items.length > 100) invalid();
+    if (card.kind === 'inline' ? card.items.length !== 0 || !validNoteText(card.body) : card.body.length > 20000) invalid();
     if (card.folderId !== undefined && card.folderId !== null && (typeof card.folderId !== 'string' || !idPattern.test(card.folderId))) invalid();
     if (card.conflictOf !== undefined && (typeof card.conflictOf !== 'string' || !idPattern.test(card.conflictOf))) invalid();
     if (!validOptionalID(card.trashId)) invalid();
@@ -67,7 +69,7 @@ export class NotesStore extends FileLock {
     try { text = await readFile(this.file, 'utf8'); }
     catch (error) { if (error.code === 'ENOENT') return { version: 1, revision: 0, cards: [] }; throw error; }
     const value = JSON.parse(text);
-    if (![1, 2, 3].includes(value.version) || !Number.isSafeInteger(value.revision) || value.revision < 0) throw new Error('Unsupported notes file.');
+    if (![1, 2, 3, 4].includes(value.version) || !Number.isSafeInteger(value.revision) || value.revision < 0) throw new Error('Unsupported notes file.');
     const cards = cardsFrom(value.cards);
     const folders = foldersFrom(value.folders ?? []);
     checkMembership(cards, folders);
@@ -96,8 +98,9 @@ export class NotesStore extends FileLock {
       const previousCards = new Map(current.cards.map(card => [card.id, card]));
       for (const card of cards) if (card.trashId === undefined && previousCards.get(card.id)?.trashId !== undefined) card.trashId = previousCards.get(card.id).trashId;
       checkMembership(cards, folders);
-      // Older server versions reject version 3 instead of dropping hierarchy/Trash.
-      const next = { version: 3, revision: current.revision + 1, cards, folders };
+      // Older servers must refuse a board once it contains inline checklists.
+      const version = current.version === 4 || cards.some(card => card.kind === 'inline') ? 4 : 3;
+      const next = { version, revision: current.revision + 1, cards, folders };
       if (Buffer.byteLength(JSON.stringify(next)) > MAX_BYTES) invalid();
       const file = await open(temporary, 'wx', 0o600);
       try { await file.writeFile(JSON.stringify(next)); await file.sync(); }
